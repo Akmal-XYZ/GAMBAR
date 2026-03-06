@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Photo Transfer</title>
+
+<style>
+
+body{
+font-family:sans-serif;
+background:#111;
+color:white;
+text-align:center;
+padding:20px;
+}
+
+h2{
+margin-bottom:20px;
+}
+
+#upload{
+margin:10px;
+}
+
+#gallery{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+gap:10px;
+margin-top:20px;
+}
+
+#gallery img{
+width:100%;
+border-radius:10px;
+cursor:pointer;
+transition:0.2s;
+}
+
+#gallery img:hover{
+transform:scale(1.05);
+}
+
+button{
+padding:10px 20px;
+border:none;
+border-radius:8px;
+background:#ff4444;
+color:white;
+cursor:pointer;
+margin-top:10px;
+}
+
+</style>
+</head>
+<body>
+
+<h2>Photo Transfer</h2>
+
+<input type="file" id="upload" multiple>
+
+<br>
+
+<button onclick="clearAll()">Clear All</button>
+
+<div id="gallery"></div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+
+const firebaseConfig = {
+databaseURL: "https://gambar-4a0d1-default-rtdb.firebaseio.com/"
+}
+
+firebase.initializeApp(firebaseConfig)
+
+const db = firebase.database().ref("images")
+
+const gallery = document.getElementById("gallery")
+
+// upload foto
+document.getElementById("upload").onchange = function(){
+
+const files = this.files
+
+for(let file of files){
+
+const reader = new FileReader()
+
+reader.onload = function(){
+
+db.push({
+img: reader.result,
+time: Date.now()
+})
+
+}
+
+reader.readAsDataURL(file)
+
+}
+
+}
+
+// tampilkan foto realtime
+db.on("child_added", snap => {
+
+const data = snap.val()
+
+const img = document.createElement("img")
+
+img.src = data.img
+
+gallery.appendChild(img)
+
+})
+
+// hapus semua
+function clearAll(){
+
+db.remove()
+
+gallery.innerHTML=""
+
+}
+
+</script>
+
+</body>
+</html>

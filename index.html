@@ -29,15 +29,22 @@ gap:10px;
 margin-top:20px;
 }
 
-#gallery img{
+#gallery img,
+#gallery video{
 width:100%;
 border-radius:10px;
 cursor:pointer;
 transition:0.2s;
+background:black;
 }
 
-#gallery img:hover{
+#gallery img:hover,
+#gallery video:hover{
 transform:scale(1.05);
+}
+
+video{
+max-height:200px;
 }
 
 button{
@@ -56,7 +63,7 @@ margin-top:10px;
 
 <h2>Photo Transfer</h2>
 
-<input type="file" id="upload" multiple>
+<input type="file" id="upload" multiple accept="image/*,video/*">
 
 <br>
 
@@ -79,7 +86,24 @@ const db = firebase.database().ref("images")
 
 const gallery = document.getElementById("gallery")
 
-// upload foto
+// format waktu
+function formatTime(t){
+
+const d = new Date(t)
+
+const year = d.getFullYear()
+const month = String(d.getMonth()+1).padStart(2,'0')
+const day = String(d.getDate()).padStart(2,'0')
+
+const hour = String(d.getHours()).padStart(2,'0')
+const min = String(d.getMinutes()).padStart(2,'0')
+const sec = String(d.getSeconds()).padStart(2,'0')
+
+return `${year}-${month}-${day}_${hour}-${min}-${sec}`
+
+}
+
+// upload file
 document.getElementById("upload").onchange = function(){
 
 const files = this.files
@@ -91,7 +115,8 @@ const reader = new FileReader()
 reader.onload = function(){
 
 db.push({
-img: reader.result,
+file: reader.result,
+type: file.type,
 time: Date.now()
 })
 
@@ -103,16 +128,72 @@ reader.readAsDataURL(file)
 
 }
 
-// tampilkan foto realtime
+// download function (fix android)
+function downloadFile(base64,type,time){
+
+let ext="file"
+
+if(type.includes("mp4")) ext="mp4"
+else if(type.includes("webm")) ext="webm"
+else if(type.includes("png")) ext="png"
+else if(type.includes("jpeg")) ext="jpg"
+else if(type.includes("jpg")) ext="jpg"
+else if(type.includes("gif")) ext="gif"
+
+const byteString = atob(base64.split(',')[1])
+const mimeString = base64.split(',')[0].split(':')[1].split(';')[0]
+
+const ab = new ArrayBuffer(byteString.length)
+const ia = new Uint8Array(ab)
+
+for (let i = 0; i < byteString.length; i++) {
+ia[i] = byteString.charCodeAt(i)
+}
+
+const blob = new Blob([ab], {type: mimeString})
+const url = URL.createObjectURL(blob)
+
+const a=document.createElement("a")
+a.href=url
+a.download=formatTime(time)+"."+ext
+
+document.body.appendChild(a)
+a.click()
+document.body.removeChild(a)
+
+URL.revokeObjectURL(url)
+
+}
+
+// tampilkan realtime
 db.on("child_added", snap => {
 
 const data = snap.val()
 
-const img = document.createElement("img")
+if(data.type && data.type.startsWith("video")){
 
-img.src = data.img
+const video=document.createElement("video")
+video.src=data.file
+video.controls=true
+
+video.onclick=()=>{
+downloadFile(data.file,data.type,data.time)
+}
+
+gallery.appendChild(video)
+
+}else{
+
+const img=document.createElement("img")
+img.src=data.file || data.img
+
+img.onclick=()=>{
+downloadFile(data.file,data.type,data.time)
+}
 
 gallery.appendChild(img)
+
+}
 
 })
 
@@ -120,7 +201,6 @@ gallery.appendChild(img)
 function clearAll(){
 
 db.remove()
-
 gallery.innerHTML=""
 
 }
